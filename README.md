@@ -38,6 +38,25 @@
 ### 5. 测速静默
 后台探活使用核心引擎的 quiet 模式：不弹进度通知、不发警告、不提升前台通知。
 
+## ⚠️ 已知限制：VPN Gate 与 Cloudflare 前置节点不兼容
+
+**结论：VPN Gate 出口不能搭配 Cloudflare 系前置节点使用，包括 WARP、Cloudflare 中转（CDN / 反代）节点，以及出口 IP 属于 AS13335 的订阅节点。**
+
+原因在于 VPN Gate 是志愿者运营的公共 OpenVPN 服务，服务端对来源 IP 有风控机制。Cloudflare 的出口 IP 属于大规模共享地址，长期被滥用，多数 VPN Gate 节点会直接拒绝来自这些 IP 的登录。典型表现是 OpenVPN 握手阶段返回：
+
+```
+authentication failed: terminal (auth-retry none)
+```
+
+此时账号、密码、证书都没问题，纯粹是前置节点的出口 IP 不被服务端接受。
+
+使用注意：
+
+- **选前置看归属**：经前置访问 `ipinfo.io` 之类的服务，`org` 显示 Cloudflare 或 ASN 为 `AS13335` 的，就不要拿它当 VPN Gate 的前置。
+- **直连本地列表不受影响**：这只是「前置 + VPN Gate」双跳链路的限制，单纯用 VPN Gate 直连或使用其他出口方式没有这个问题。
+- **AUTH 被拒不要换节点**：本版把 `AUTH_FAILED` 视为前置 IP 被拉黑，10 分钟内不再尝试切换出口，因为换 VPN Gate 节点同样会被拒。正确做法是**换一个非 Cloudflare 的前置节点**再连。
+- **握手通过不等于可用**：TCP 层能连上不代表能登录，拒绝发生在 OpenVPN 认证阶段，所以不能用端口探测来判断前置是否合格。
+
 ## 构建
 
 - JDK 17、Gradle 8.14.8、Android SDK（compileSdk 见工程）、NDK r28c、Go 工具链（`THRONE_CORE_REF` 需对应核心）。
